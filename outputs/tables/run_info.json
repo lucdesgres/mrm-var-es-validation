@@ -1,0 +1,8 @@
+{
+  "first_price_date": "2006-01-03",
+  "last_price_date": "2026-12-03",
+  "first_oos_date_sp500": "2007-12-31",
+  "market_data_sha256": "045ac7f1b0d3ec0322b4d1af7f0be65f55ae7a11de5cc73fd527fdf6c454c8b3",
+  "python": "3.13.18",
+  "seed": 42
+}

@@ -1,0 +1,5 @@
+asset,after,n_days,hs_mean_var_99_pct,fhs_mean_var_99_pct,hs_over_fhs,hs_exceptions,fhs_exceptions
+SP500,2008 GFC,250,6.1215249,3.1363281,1.9518127,0,2
+SP500,2020 COVID,250,4.8354287,3.1976785,1.5121685,1,5
+Portfolio_60_40,2008 GFC,250,3.4690684,1.7333795,2.0013323,0,2
+Portfolio_60_40,2020 COVID,250,2.6611058,1.8444989,1.4427256,1,5

@@ -1,0 +1,3 @@
+asset,calibration_end,k_first_half,exceptions_raw,expected,p_uc_raw,p_ind_raw,p_cc_raw,z2_second_half_raw,p_second_half_raw,exceptions_buffered,p_uc_buffered,p_ind_buffered,p_cc_buffered,z2_second_half_buffered,p_second_half_buffered
+SP500,2017-06-14,1,30,23.81,0.22039883,0.39363472,0.3280043,-0.21914269,0.053194681,30,0.22039883,0.39363472,0.3280043,-0.21914269,0.053194681
+Portfolio_60_40,2017-06-14,1.02,35,23.81,0.031231849,0.014502951,0.0049517212,-0.2501701,0.03109689,35,0.031231849,0.014502951,0.0049517212,-0.18599894,0.083491651

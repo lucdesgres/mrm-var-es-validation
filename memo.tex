@@ -1,0 +1,125 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern,microtype,amsmath,amssymb,booktabs,tabularx,enumitem,titlesec,fancyhdr,xcolor}
+\usepackage[margin=1.3cm,headheight=13pt,includefoot]{geometry}
+\titleformat{\section}{\normalfont\large\bfseries}{\thesection.}{0.4em}{}
+\titlespacing*{\section}{0pt}{5pt}{2pt}
+\setlist{nosep,leftmargin=1.5em,topsep=0pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{1pt}
+\pagestyle{fancy}\fancyhf{}
+\lhead{\small Model validation memo}
+\rhead{\small Luc Desgres}
+\lfoot{\scriptsize Personal project, not linked to any bank or company.}
+\rfoot{\small \thepage/2}
+\begin{document}
+\setlength{\abovedisplayskip}{3pt}\setlength{\belowdisplayskip}{3pt}
+
+{\Large\bfseries Validation of 1-day VaR and Expected Shortfall models}\\[2pt]
+S\&P 500 and a daily-rebalanced 60/40 SPY/TLT portfolio, data up to 3 December 2026
+
+\section{Executive Summary and Governance Verdict}
+This memo tests Value-at-Risk (VaR) and Expected Shortfall (ES) from historical simulation (HS), Normal, Student-$t$ and filtered historical simulation with GJR-GARCH volatility (FHS).
+
+\textbf{S\&P 500:} approve FHS with conditions. \textbf{60/40:} approve FHS for interim use only, for at most 12 months, with conditions. Reject HS, Normal and Student-$t$; HS can stay as a benchmark. Approval means daily risk measurement and limits, not regulatory capital.
+
+What decided it: FHS is the only one of these four that passes the coverage test on both assets. On the S\&P 500 it also passes conditional coverage (CC, $p=0.659$) and the $Z_2$ test for ES ($p=0.138$). On the 60/40 it fails CC ($p=0.005$), independence ($p=0.008$) and, narrowly, $Z_2$ ($p=0.041$), which is why that approval is only interim. I did not fix this rule before seeing the results.
+A simpler EWMA version of FHS (Section 3) also passes coverage on both assets, and $Z_2$ on both. I still prefer the GARCH version because the EWMA one clusters worse (60/40 independence $p<0.001$ against 0.008) and fails CC on the S\&P 500, but on the 60/40 this is a close call.
+
+Conditions:
+\begin{enumerate}
+\item On the 60/40, multiply 99\% VaR, 97.5\% VaR and ES by 1.05 (applying it to 99\% VaR is my judgement). This does not fix clustering: with it, independence still fails ($p=0.002$). The interim approval ends after 12 months. A new validation, including the model in condition 4, then decides; there is no automatic upgrade.
+\item Whoever runs the model writes down how to handle very large jumps in VaR. Any cap or smoothing needs a new validation.
+\item Every rejected GARCH refit is logged. Two in a row are reviewed independently (this would have happened in late 2008).
+\item Within 9 months, build a multivariate model (for example DCC-GARCH, where correlation changes over time) to compare against on the 60/40.
+\item Keep the 500 day window and 21 day refit. Other settings are not approved.
+\end{enumerate}
+
+\section{Methodology and Data}
+Daily adjusted closes from Yahoo Finance (one source, no independent data check), 3 January 2006 to 3 December 2026. Returns are simple and losses positive, $L_t=-r_t$; the 60/40 return is $0.6\,r^{SPY}_t+0.4\,r^{TLT}_t$. The S\&P 500 series excludes dividends. Each asset has 4,762 out-of-sample days from 31 December 2007. The forecast for day $t$ uses only data before $t$: a rolling 500 day window, with parameters from the last refit (up to 20 days earlier).
+\begin{itemize}
+\item HS: empirical quantiles and tail average. Normal: rolling mean and standard deviation.
+\item Student-$t$: degrees of freedom $\nu$ fitted every 21 days within $[2.1,100]$, scale from the rolling variance.
+\item FHS: AR(1)-GJR-GARCH(1,1) with $t$ errors, refit every 21 days and updated daily; VaR and ES from the last 499 standardised residuals. A refit that does not converge, has $\omega\le0$ or $\alpha+\gamma/2+\beta\ge0.9999$ is replaced by the previous one.
+\end{itemize}
+Tests: Kupiec (coverage) and Christoffersen (CC), with chi-square p-values; Basel 250 day zones (Green 0--4, Yellow 5--9, Red 10 or more); and Acerbi--Sz\'ekely
+\[ Z_2 = 1-\frac{1}{T(1-\alpha)}\sum_{t=1}^{T}\frac{L_t\,\mathbb{I}(L_t>\widehat{\mathrm{VaR}}_{t,\alpha})}{\widehat{\mathrm{ES}}_{t,\alpha}},\qquad\alpha=0.975, \]
+where a negative value means tail losses were bigger than forecast. Its p-value is one-sided, from 10,000 simulations; it ignores parameter estimation error. ES alone is not elicitable (no score of ES alone ranks forecasts), but VaR and ES are jointly (Fissler and Ziegel, 2016). I did not compute a joint score. A test on the first 700 days confirms that changing later returns leaves earlier forecasts unchanged.
+
+\section{Empirical Backtest Results}
+{\footnotesize\setlength{\tabcolsep}{3.2pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrrrrrr}
+\toprule
+ & Exc. & Rate & Rate & Kupiec & CC & & $Z_2$ & Mean & Max / latest & \% days\\
+Model & 99\% & 99\% & 97.5\% & $p$ & $p$ & $Z_2$ & $p$ & ES \% & 250d exc. & G/Y/R\\
+\midrule
+\multicolumn{11}{l}{\textit{S\&P 500}}\\
+HS & 74 & 1.55 & 3.17 & $<$0.001 & $<$0.001 & $-0.39$ & $<$0.001 & 3.49 & 21 / 2 & 63/28/9\\
+Normal & 128 & 2.69 & 4.03 & $<$0.001 & $<$0.001 & $-1.12$ & $<$0.001 & 2.70 & 28 / 3 & 49/23/28\\
+Student-$t$ & 143 & 3.00 & 5.71 & $<$0.001 & $<$0.001 & $-1.37$ & $<$0.001 & 2.95 & 32 / 3 & 50/24/26\\
+FHS-GJR & 53 & 1.11 & 2.69 & 0.442 & 0.659 & $-0.10$ & 0.138 & 3.00 & 5 / 3 & 92/8/0\\
+\addlinespace
+\multicolumn{11}{l}{\textit{60/40 SPY/TLT}}\\
+HS & 64 & 1.34 & 3.07 & 0.023 & $<$0.001 & $-0.31$ & $<$0.001 & 1.93 & 17 / 1 & 70/26/4\\
+Normal & 104 & 2.18 & 3.59 & $<$0.001 & $<$0.001 & $-0.83$ & $<$0.001 & 1.56 & 27 / 3 & 54/31/15\\
+Student-$t$ & 87 & 1.83 & 4.37 & $<$0.001 & $<$0.001 & $-0.79$ & $<$0.001 & 1.80 & 27 / 1 & 62/28/10\\
+FHS-GJR & 61 & 1.28 & 2.83 & 0.062 & 0.005 & $-0.16$ & 0.041 & 1.65 & 8 / 5 & 79/21/0\\
+\bottomrule
+\end{tabular*}\\[2pt]
+Expected 99\% exceptions: 47.6. Rates in \%. $Z_2$ $p$-values use seed 42. For FHS on the 60/40, seeds 0--19 give 0.044 to 0.048, so 0.041 is on the low side but all are below 0.05.}
+
+HS exceptions cluster: on the 60/40 the chance of one is 17.2\% the day after another, against 1.1\% otherwise. The FHS independence failure there rests on only 4 back-to-back pairs. Student-$t$ is worse than Normal on the S\&P 500; on the 60/40 it has fewer 99\% exceptions (87 against 104) but still fails. On the S\&P 500 its $\nu$ sits at 2.1 on 13.2\% of days. Fitting its location and scale by maximum likelihood cuts exceptions from 143 to 87 (S\&P) and from 87 to 73 (60/40), but it is still rejected.
+
+\textbf{Checks on FHS.}
+\begin{itemize}
+\item \emph{Window} (same 4,262 days for all settings): 250 days fails coverage, CC and $Z_2$ on both assets. At 500 to 1000 days the S\&P 500 passes. On the 60/40, $Z_2$ moves from $p=0.048$ (500) to 0.247 (750) and 0.173 (1000), and CC passes only at 750. Refit every 5 days fails coverage ($p=0.049$) and $Z_2$ (0.039) on the 60/40; every 63 days passes both. I did not switch to the best-looking setting.
+\item \emph{Residuals:} a Ljung--Box test on squared residuals finds volatility structure left on the 60/40 ($p=0.002$), not clearly on the S\&P 500 ($p=0.081$).
+\item \emph{Simpler benchmark:} FHS with a fixed 0.94 exponential (EWMA) volatility fails CC on both assets. It passes coverage on both, and $Z_2$ on the 60/40 ($p=0.176$), where the GARCH version fails. GARCH earns its place on S\&P 500 clustering, not clearly on the 60/40.
+\item \emph{Later half} (from 15 June 2017): on the S\&P 500, $Z_2$ only just passes ($p=0.053$). On the 60/40, FHS fails coverage ($p=0.031$), independence (0.015), CC (0.005) and $Z_2$ (0.031).
+\end{itemize}
+
+\section{Stress Testing and Regime Limitations}
+{\footnotesize\setlength{\tabcolsep}{3.2pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrccrcc}
+\toprule
+ & & & Exp. & Exceptions & Rate \% & Max & Max loss / VaR & ES shortfall (pp)\\
+Regime & Asset & Days & exc. & HS / FHS & HS / FHS & loss \% & HS / FHS & HS / FHS\\
+\midrule
+2008 GFC & S\&P 500 & 146 & 1.5 & 16 / 2 & 11.0 / 1.4 & 9.03 & 2.24 / 0.73 & $+0.69$ / $-0.07$\\
+2008 GFC & 60/40 SPY/TLT & 146 & 1.5 & 15 / 3 & 10.3 / 2.1 & 5.52 & 2.65 / 0.85 & $+0.23$ / $-0.33$\\
+2020 COVID & S\&P 500 & 51 & 0.5 & 9 / 1 & 17.6 / 2.0 & 11.98 & 3.58 / 0.65 & $+1.47$ / $-0.23$\\
+2020 COVID & 60/40 SPY/TLT & 51 & 0.5 & 8 / 4 & 15.7 / 7.8 & 5.49 & 3.62 / 0.78 & $+1.23$ / $+0.14$\\
+2022 Rate Shock & S\&P 500 & 209 & 2.1 & 7 / 3 & 3.3 / 1.4 & 4.32 & 1.28 / 1.36 & $+0.05$ / $-0.58$\\
+2022 Rate Shock & 60/40 SPY/TLT & 209 & 2.1 & 6 / 0 & 2.9 / 0.0 & 3.53 & 1.78 / 0.99 & $-0.04$ / $-0.35$\\
+\bottomrule
+\end{tabular*}\\[2pt]
+ES shortfall: mean of $L-\mathrm{ES}_{97.5}$ on days with $L>\mathrm{VaR}_{97.5}$; positive means ES was too low. Short windows chosen after the fact.}
+
+In 2008 and 2020 volatility rose faster than a 500 day window can follow: HS had exception rates of 10 to 18\% and worst losses 2.2 to 3.6 times its VaR. FHS VaR was above the worst loss on both assets, but it still had 4 exceptions on the 60/40 during COVID against 0.5 expected. Its risk numbers also jump: S\&P 500 99\% VaR reached 25.0\% on 17 March 2020 (largest loss in the window 12.0\%), from a volatility forecast of 9.06\% times a residual quantile of 2.81, less 0.47 points from the mean. The 99th percentile of the absolute daily change in VaR is 1.92 points (S\&P) and 0.78 (60/40). Switching off the persistence limit barely changes the 2008 results (same exception counts).
+
+2022 was different. The SPY/TLT correlation was $-0.30$ over the whole sample, $-0.44$ in 2008, $-0.50$ in 2020 and $+0.02$ in 2022. SPY fell 17.7\%, TLT 34.1\% and the 60/40 24.0\%. FHS had no 99\% exceptions (2.1 expected); 9 days beyond 97.5\% VaR against 5.2 expected is not significant (one-sided binomial $p=0.08$). A 1-day measure does not capture a slow fall, and this model has no separate correlation input. A multivariate model is untested.
+
+HS also stays high too long: in the 250 days after the 2008 window its average 99\% VaR was 1.95 (S\&P) and 2.00 (60/40) times the FHS one, with no exceptions. After COVID the ratios were 1.51 and 1.44, and FHS had 5 exceptions per asset (2.5 expected) against 1 for HS.
+
+\section{Ongoing Monitoring and Capital Overlays}
+{\footnotesize \begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+\toprule
+When & What & Action\\
+\midrule
+Daily & 99\% exception or rejected GARCH refit & Log and explain\\
+Daily & VaR changes by more than 1.92 (S\&P) or 0.78 (60/40) points & Trace to data, volatility or refit\\
+Monthly & 250 day exceptions: Yellow / Red & Independent review / suspend\\
+Monthly & 60 day SPY/TLT correlation & Report only, no trigger\\
+Quarterly & Kupiec, CC, $Z_2$ at 5\% on the last 1000 test days & Two failures in a row: fix plan\\
+Yearly & Full revalidation, including window and refit & Renew or withdraw\\
+\bottomrule
+\end{tabularx}\par}
+
+\textbf{Status today.} The 60/40 is already Yellow (5 exceptions in 250 days), so that review is open from day one. On the last 1000 days both assets pass Kupiec, CC and $Z_2$, but that depends on the length: on 750 days the S\&P 500 fails $Z_2$ ($p=0.031$), and on 500 days the 60/40 fails Kupiec ($p=0.048$). I chose 1000 days after seeing results, so this is not reassurance.
+
+\textbf{Overlay.} The smallest multiplier bringing $Z_2$ to zero over the whole sample is 1.03 (S\&P) and 1.05 (60/40), fitted on the data it is judged on. Chosen on days up to 14 June 2017 instead, it is 1.02 for the 60/40: afterwards $Z_2$ passes ($p=0.083$ against 0.031) but coverage and CC still fail. The Basel capital multiplier is 1.50 for 0--4 exceptions and 1.70 for 5 (Basel Framework MAR32.9); it is meant for whole trading books, so it is context only.
+
+\textbf{Not covered:} the internal-model requirements of Basel's Fundamental Review of the Trading Book (FRTB) (10 day liquidity horizons, stressed calibration, P\&L attribution, non-modellable risk factors, desk level tests), clustering beyond one day, and correction for running many tests. I built and checked the models myself, so this is not truly independent validation.
+
+\end{document}
