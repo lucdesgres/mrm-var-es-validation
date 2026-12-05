@@ -27,7 +27,7 @@ Data runs from January 2006 to 3 December 2026, which gives 4,762 test days. A c
 - Historical simulation stays high long after a crisis. In the year after the 2008 window its VaR was about twice the FHS one, with no exceedances
 - In 2022 stocks and bonds fell together (correlation +0.02, against -0.30 over the whole sample) and the 60/40 lost 24% between January and October. FHS had no 99% exceedances there, so counting exceedances alone misses this
 
-The full write-up is in [memo.tex](memo.tex).
+The full write-up is in [memo.pdf](memo.pdf) (source: [memo.tex](memo.tex)).
 
 ## Charts
 
@@ -42,7 +42,7 @@ The same charts for both assets are in [outputs/figures](outputs/figures).
 
 Each forecast uses a 500 day window ending the day before. Returns are simple returns and losses are positive. The models forecast 99% VaR, 97.5% VaR and 97.5% Expected Shortfall. Student-t degrees of freedom and the GARCH parameters are refit every 21 days.
 
-The Student-t model does badly partly because its degrees of freedom often hit the lower limit of 2.1. I tried a second way of scaling it. It improves, but still fails.
+On the S&P 500 the Student-t model does badly partly because its degrees of freedom often hit the lower limit of 2.1 (on the 60/40 this is rare and it still fails). I tried a second way of scaling it. It improves, but still fails.
 
 This is not a full FRTB validation: no liquidity horizons, stressed calibration or P&L attribution. The 60/40 is modelled as one return series, so the model has no direct view of the correlation between stocks and bonds. The 1.05 multiplier is fitted on the same data it is judged on, and a multiplier chosen on data up to June 2017 (1.02) passes only the Expected Shortfall test afterwards, not the coverage or clustering tests. The S&P 500 series has no dividends. It's a personal project, and since I built and checked the models myself it isn't a truly independent validation.
 
@@ -59,7 +59,7 @@ This is not a full FRTB validation: no liquidity horizons, stressed calibration 
 - tests/ has checks of the test statistics, the GARCH recursion and look-ahead
 - main.py runs everything
 - outputs/tables and outputs/figures hold the results
-- memo.tex is the two page findings memo
+- memo.pdf is the two page findings memo, built from memo.tex
 
 ## Reproducing This Project
 
